@@ -6,7 +6,7 @@
     <div class="card col-6 offset-3 show-card listing-card">
         <img src="<%= listing.image.url %>" class="card-img-top show-img" alt="listing_image" />
         <div class="card-body">
-        <p class="card-text">Owend by<i><%= listing.owner.username %></i></p>
+        <p class="card-text">Hosted by <i><%= listing.owner?.username || "Wanderlust" %></i></p>
         <p class="card-text"><%= listing.description %></p>
         <p class="card-text">&#8377; <%= listing.price.toLocaleString("en-IN") %></p>
         <p class="card-text"><%= listing.location %></p>
@@ -17,7 +17,7 @@
     </div>
 
  
-<% if(currUser && listing.owner._id.equals(currUser._id)){%> 
+<% if(currUser && String(listing.owner?._id) === String(currUser._id)){%> 
     <div class="btns">
          <a href="/listings/<%= listing._id %>/edit" class="btn btn-dark col-1 offset-3 edit-btn">Edit</a>
          
@@ -34,7 +34,7 @@
            <% if(currUser) {%> 
            <hr>
         <h4>Leave a Review</h4>
-        <form action="/listings/<%= listing.id %>/reviews" method="POST" novalidate class="needs-validation">
+        <form action="/listings/<%= listing._id %>/reviews" method="POST" novalidate class="needs-validation">
           
 
              <div class="mb-3 mt-3">
@@ -70,18 +70,20 @@
 
     <% if(listing.reviews.length > 0) { %> 
         <div class="row">
-         <p><b>All Review</b></p>
-       <% for(review of listing.reviews) { %>
+         <p><b>All reviews</b></p>
+       <% for(const review of listing.reviews) { %>
         <div class="card col-5 ms-3 mb-3">
             <div class="card-body">
-                <h5 class="card-title">@<%= review.author.username %></h5>
+                <h5 class="card-title">@<%= review.author?.username || "Guest" %></h5>
                 <p class="starability-result card-text" data-rating="<%= review.rating %>"></p>
                 <p class="card-text"> <%= review.comment %></p>
 
             </div>
+            <% if (currUser && String(review.author?._id) === String(currUser._id)) { %>
             <form class="mb-3" method="POST" action="/listings/<%= listing._id %>/reviews/<%= review._id %>?_method=DELETE"> 
                 <button class="btn btn-sm btn-dark">Delete</button>
             </form>
+            <% } %>
         </div>
     <% } %>
     </div>

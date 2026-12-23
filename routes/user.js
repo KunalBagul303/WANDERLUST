@@ -1,30 +1,14 @@
-const express = require("express");
-const router = express.Router();
-const User = require("../models/user.js");
-const wrapAsync = require("../utils/wrapAsync.js");
+const router = require("express").Router();
 const passport = require("passport");
-const { saveRedirectUrl } = require("../middleware.js");
-const userController = require("../controllers/user.js");
-const user = require("../models/user.js");
+const { saveRedirectUrl } = require("../middleware");
+const user = require("../controllers/user");
 
-router.route("/signup")
-.get(userController.renderSignupForm)
-.post( wrapAsync(userController.signup));
+router.route("/signup").get(user.renderSignupForm).post(user.signup);
+router.route("/login").get(user.renderLoginForm).post(
+  saveRedirectUrl,
+  passport.authenticate("local", { failureRedirect: "/login", failureFlash: true }),
+  user.login
+);
+router.get("/logout", user.logout);
 
-
-router.route("/login")
-.get( userController.renderLoginForm)
-.post(
-    saveRedirectUrl,
-    passport.authenticate("local", { 
-    failureRedirect : "/login", 
-    failureFlash: true,
-    }), 
-    userController.login
-    );
-
-
-
-router.get ("/logout", userController.logout);
-
-module.exports = router; 
+module.exports = router;

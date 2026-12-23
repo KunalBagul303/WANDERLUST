@@ -1,117 +1,87 @@
-if(process.env.NODE_ENV != "production") {
-    require("dotenv").config();
-}
-
-
-
+if (process.env.NODE_ENV !== "production") require("dotenv").config({ quiet: true });
 
 const express = require("express");
-const app = express();
-const mongoose = require("mongoose");
-const path = require("path");
-const methodOverride = require("method-override");
-const ejsMate = require("ejs-mate");
-const ExpressError = require("./utils/ExpressError.js");
+const path = require("node:path");
+const { randomBytes } = require("node:crypto");
 const session = require("express-session");
-const flash = require("connect-flash");
 const passport = require("passport");
 const LocalStrategy = require("passport-local");
-const User = require("./models/user.js");
-
-
-
-const listingRouter = require("./routes/listing.js");
-const reviewRouter = require("./routes/review.js");
-const userRouter = require("./routes/user.js");
-
-const MONGO_URL = "mongodb://127.0.0.1:27017/wanderlust";
-
-
-
-
-main()  
-    .then (() => {
-        console.log("connected to DB");
-    })
-    .catch((err) => {
-        console.log(err);
-    });
-
-async function main(){
-    await mongoose.connect(MONGO_URL);
-}
+const ExpressError = require("./utils/ExpressError");
+const storage = require("./storage");
+const app = express();
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
-app.use(express.urlencoded({extended: true}));
-app.use(methodOverride("_method"));
-app.engine("ejs",ejsMate);
-app.use(express.static(path.join(__dirname, "/public")));
+app.engine("ejs", require("ejs-mate"));
+app.disable("x-powered-by");
+app.use(express.static(path.join(__dirname, "public")));
+app.get("/", (req, res) => res.redirect("/listings"));
+app.use(express.urlencoded({ extended: true }));
+app.use(require("method-override")("_method"));
 
-const sessionOptions = {
-    secret : "mysupersecretcode",
-    resave: false,
-    saveUninitialized : true,
-    cookie: {
-        expires : Date.now() + 7 * 24 * 60 * 60 * 1000,
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        httpOnly : true,
-    },
-};
-
-// app.get("/", (req, res ) => {
-//     res.send("Hi, I am root");
-// });
-
-app.use(session(sessionOptions));
-app.use(flash());
-
-
- 
+if (process.env.VERCEL) app.set("trust proxy", 1);
+const secret = process.env.SESSION_SECRET || randomBytes(48).toString("hex");
+let sessions;
+app.use(async (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  Object.assign(res.locals, { currUser: null, success: [], error: [] });
+  if (!sessions) {
+    await storage.connect?.();
+    sessions ??= session({
+      store: storage.sessions,
+      secret, resave: false, saveUninitialized: false,
+      cookie: {
+        maxAge: 7 * 24 * 60 * 60 * 1000, httpOnly: true,
+        sameSite: "lax", secure: "auto"
+      }
+    });
+  }
+  sessions(req, res, next);
+});
+app.use(require("connect-flash")());
 app.use(passport.initialize());
 app.use(passport.session());
-passport.use(new LocalStrategy(User.authenticate()));
 
-passport.serializeUser(User.serializeUser());
-passport.deserializeUser(User.deserializeUser());
-
+passport.use(new LocalStrategy((username, password, done) => {
+  const fail = { message: "Incorrect username or password." };
+  if (typeof username !== "string" || typeof password !== "string" || password.length > 256) {
+    return done(null, false, fail);
+  }
+  storage.authenticate(username.trim(), password).then(
+    user => done(null, user, user ? undefined : fail), done
+  );
+}));
+// Sessions are stored on the server. Keep only the public identity in them.
+passport.serializeUser((user, done) => done(null, { _id: String(user._id), username: user.username }));
+passport.deserializeUser((user, done) => done(null, user));
 
 app.use((req, res, next) => {
+  if (req.session.flash) {
     res.locals.success = req.flash("success");
     res.locals.error = req.flash("error");
-    res.locals.currUser = req.user;
-    next();
+  }
+  res.locals.currUser = req.user;
+  next();
 });
 
-// app.get("/demouser" , async (req, res ) => {
-//     let fakeUser = new User ({
-//         email: "student@gamil.com",
-//         username: "delta-student",
-//     });
-
-//     let registerUser = await User.register(fakeUser, "helloworld");
-//     res.send (registerUser);
-// })
-
-app.use("/listings", listingRouter);
-app.use("/listings/:id/reviews" , reviewRouter);
-app.use("/", userRouter);
-
-
-
-app.all("/",(req, res, next) => {
-    next(new ExpressError(404, "Page Not Found!"));
+app.use("/listings/:id", (req, res, next) => {
+  if (req.params.id === "new" || /^[a-f0-9]{24}$/.test(req.params.id)) return next();
+  next(new ExpressError(404, "Listing not found."));
 });
-
-
+app.use("/listings", require("./routes/listing"));
+app.use("/listings/:id/reviews", require("./routes/review"));
+app.use("/", require("./routes/user"));
+app.use((req, res, next) => next(new ExpressError(404, "Page not found.")));
 app.use((err, req, res, next) => {
-    let {statusCode = 500, message= "Somthing went wrong!"} = err;
-    res.status(statusCode).render("error.ejs", {message});
-   // res.status(statusCode).send(message);
+  if (res.headersSent) return next(err);
+  if (err instanceof ExpressError) return res.status(err.statusCode).render("error", { message: err.message });
+  if (err.name === "MulterError") return res.status(400).render("error", { message: "Please upload a single image up to 4 MB." });
+  console.error("Request failed", err.name || "Error", req.method, req.route?.path);
+  res.status(500).render("error", { message: "Unable to complete this request. Please try again." });
 });
 
-
-
-app.listen(8080, () => {
-    console.log("server is listening to port 8080");
-});
+module.exports = app;
+if (require.main === module && !process.env.VERCEL) {
+  const port = process.env.PORT || 8080;
+  app.listen(port, () => console.log("Wanderlust listening on port " + port));
+}

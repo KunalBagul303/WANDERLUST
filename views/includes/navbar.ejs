@@ -72,13 +72,13 @@
         <a class="nav-link" href="/listings">Explore</a>
       </div>
       <div class="navbar-nav ms-auto">
-         <form class="form-inline">
-            <input class="form-control mr-sm-2 search-inp" type="search" placeholder="Search destinations">
+         <form class="form-inline" action="/listings" method="get">
+            <input class="form-control mr-sm-2 search-inp" type="search" name="q" value="<%= locals.search || '' %>" placeholder="Search destinations">
             <button class="btn search-btn my-2 my-sm-0" type="submit"><i class="fa-solid fa-magnifying-glass"></i>Search</button>
           </form>
       </div>
       <div class="navbar-nav ms-auto">
-          <a class="nav-link" href="/listings/new">Airbnb your home</a>
+          <a class="nav-link" href="/listings/new">List your home</a>
         <% if (!currUser) { %> 
         <a class="nav-link signup"  href="/signup"><b>Sign up</b></a>
         <a class="nav-link login" href="/login"><b>Log in</b></a>

@@ -10,7 +10,7 @@ body {
 }
 
 .navbar {
-    height: 5rem;
+    min-height: 5rem;
     background-color: white;
 }
 
@@ -116,5 +116,5 @@ body {
 
 #map { 
     height: 400px; 
-    width: 735px;
+    width: 100%;
 }

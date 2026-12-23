@@ -3,7 +3,7 @@
     <div class="col-8 offset-2">
 
   
-      <h3>Edite your Listing</h3>
+      <h3>Edit your listing</h3>
     <form method="POST" action="/listings/<%= listing._id %>?_method=PUT" novalidate class="needs-validation" enctype="multipart/form-data">
 
         <div class="mb-3">
@@ -26,14 +26,14 @@
 
         <div class="mb-3" >
              <lable for="image" class="form=lable">Image</lable>
-             <input name="listing[image]" type="file" class="form-control" >
+             <input name="listing[image]" type="file" accept="image/jpeg,image/png,image/webp" class="form-control" >
           
         </div>
 
         <div class="row">
         <div class="mb-3 col-md-4">
              <lable for="price" class="form=lable">Price</lable>
-             <input name="listing[price]" value="<%= listing.price.toLocaleString("en-IN") %>"  type="text" class="form-control" required>
+             <input name="listing[price]" value="<%= listing.price %>"  type="text" class="form-control" required>
              <div class="invalid-feedback">Price should be valid</div>
         </div>
         
